@@ -1,0 +1,16 @@
+# Whitelist: nur Projektdateien, nichts vom Originalspiel, keine Backups oder ZIPs
+/*
+!/.gitignore
+!/.github/
+!/src/
+!/public/
+!/test/
+!/docs/
+!/index.html
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!/vite.config.ts
+!/README.md
+node_modules/
+dist/
