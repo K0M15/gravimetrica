@@ -18,6 +18,8 @@ export class StarPanel {
   private readonly sheet: Sheet;
   private readonly fleetRowsById = new Map<StarId, HTMLElement>();
   private starId: StarId | null = null;
+  /** Stern, für den das Blatt zuletzt hochgefahren ist. */
+  private raisedFor: StarId | null = null;
   private snapshot: { orders: Star['orders']; control: Star['control'] } | null = null;
 
   constructor(
@@ -75,10 +77,10 @@ export class StarPanel {
     this.fleetRowsById.clear();
     if (!state || this.starId === null) {
       this.el.classList.add('hidden');
+      this.raisedFor = null;
       this.sheet.hidden();
       return;
     }
-    const wasHidden = this.el.classList.contains('hidden');
     this.el.classList.remove('hidden');
     const star = getStar(state, this.starId);
     const editor = this.getEditor();
@@ -86,26 +88,21 @@ export class StarPanel {
     const visible = view.ownerVisible(star);
     const owner = star.owner !== null && visible ? state.players[star.owner] : null;
     const editable = editor !== null && star.owner === editor && state.phase === 'planning';
-    // Eigener Stern: halbes Blatt mit Flotten; fremder Stern: nur eingeklappt mit Kurzinfo.
-    if (wasHidden) this.sheet.show(editable || this.getChooser() !== null ? 'half' : 'peek');
+    // Jeder neu gewählte Stern fährt das Blatt hoch (wie die Tastatur bei einem Textfeld). Danach bleibt die Höhe,
+    // die der Spieler eingestellt hat.
+    if (this.raisedFor !== this.starId) this.sheet.show('half');
     else this.sheet.show();
+    this.raisedFor = this.starId;
 
     const header = h(
       'div',
       { class: 'panel-head' },
       h('h2', {}, `Stern ${hex(star.id)}`),
+      owner
+        ? h('strong', { class: 'panel-owner', style: { color: cssColor(owner.color) } }, owner.name)
+        : h('span', { class: 'panel-owner muted' }, star.extra ? 'Unerreichbar, ohne Links' : star.owner === null ? 'Unbesiedelt' : 'Besitzer unbekannt'),
+      owner ? h('span', { class: 'panel-ships' }, `${star.ships} ${star.ships === 1 ? 'Schiff' : 'Schiffe'}`) : null,
       h('button', { type: 'button', class: 'icon', title: 'Schließen', onclick: () => this.onClose() }, '×'),
-    );
-    const ownerLine = h(
-      'p',
-      {},
-      star.extra
-        ? 'Unerreichbarer Stern ohne Links.'
-        : star.owner === null
-          ? 'Unbesiedelt.'
-          : owner
-            ? h('span', {}, 'Besitzer: ', h('strong', { style: { color: cssColor(owner.color) } }, owner.name))
-            : 'Besitzer unbekannt.',
     );
 
     const chooser = this.getChooser();
@@ -114,7 +111,6 @@ export class StarPanel {
       const isHome = state.players[chooser].homeStar === star.id;
       this.body.replaceChildren(
         header,
-        ownerLine,
         h('p', {}, `Links: ${star.links.length}`),
         isHome
           ? h('p', {}, 'Das ist dein aktueller Heimatstern.')
@@ -126,8 +122,7 @@ export class StarPanel {
     }
 
     if (!editable) {
-      const info: Node[] = [header, ownerLine];
-      if (owner) info.push(h('p', {}, `Schiffe: ${star.ships}`));
+      const info: Node[] = [header];
       if (star.homeOf !== null && visible) info.push(h('p', { class: 'muted' }, star.homeLost ? 'Ehemaliger Heimatstern' : 'Heimatstern'));
       this.body.replaceChildren(...info);
       return;
@@ -178,7 +173,6 @@ export class StarPanel {
         h(
           'span',
           { class: 'quick' },
-          touch ? quick('Ein Viertel der Schiffe hierhin', '¼', () => setFleet(n.id, Math.floor(availableShips(star) / 4))) : null,
           touch ? quick('Die Hälfte der Schiffe hierhin', '½', () => setFleet(n.id, Math.floor(availableShips(star) / 2))) : null,
           quick('Alle Schiffe hierhin', touch ? 'Alle' : 'A', () => {
             star.orders = {};
@@ -213,19 +207,6 @@ export class StarPanel {
 
     const body = [
       header,
-      ownerLine,
-      h(
-        'div',
-        { class: 'stat-row' },
-        h('span', {}, `Schiffe: ${star.ships}`),
-        h('span', {}, `Im Rückzug: ${retreating}`),
-        h('span', { title: 'Ressourcen + Verbindungspunkte pro Runde' }, `Produktion: ${productionOf(state, star)}`),
-      ),
-      star.devRounds > 0 || star.devPoints > 0
-        ? h('p', { class: 'muted' }, star.devRounds > 0 ? `Im Aufbau: erstes Schiff in ${star.devRounds + 1} Runden` : `Im Aufbau: noch ${star.devPoints} Punkte`)
-        : null,
-      h('label', { class: 'field' }, h('span', {}, 'Flottenroute'), route),
-      h('h3', {}, 'Flotten'),
       ...fleetRows,
       h(
         'div',
@@ -236,6 +217,17 @@ export class StarPanel {
           refreshAll();
         } }, touch ? 'Alle leeren' : 'CA'),
       ),
+      // Produktion und Aufbau stehen bewusst unter den Schiffen: Im späten Spiel zählen vor allem die Flotten.
+      h(
+        'div',
+        { class: 'stat-row muted' },
+        h('span', { title: 'Ressourcen + Verbindungspunkte pro Runde' }, `Produktion: ${productionOf(state, star)}`),
+        h('span', {}, `Im Rückzug: ${retreating}`),
+        star.devRounds > 0 || star.devPoints > 0
+          ? h('span', {}, star.devRounds > 0 ? `Im Aufbau: erstes Schiff in ${star.devRounds + 1} Runden` : `Im Aufbau: noch ${star.devPoints} Punkte`)
+          : null,
+      ),
+      h('label', { class: 'field' }, h('span', {}, 'Flottenroute'), route),
       h('h3', {}, 'Garnison'),
       h('label', { class: 'field' }, h('span', {}, 'Garnison'), numberField(c.garrison, 1, 9999, (v) => (c.garrison = v)).el),
       h('label', { class: 'field' }, h('span', {}, 'Auto-Garnison'), autoG),

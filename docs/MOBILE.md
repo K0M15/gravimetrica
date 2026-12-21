@@ -56,6 +56,8 @@ Sidebar | Karte | Sternpanel.
   - *halb* (≈ 50 % Höhe): Flottenzeilen – Karte bleibt oben sichtbar, Nachbarsterne bleiben erkennbar,
   - *voll*: Garnison, Priorität, Fernziel usw.
   Ziehen am Griff oder Antippen der Kopfzeile wechselt die Stufe; Wisch nach unten schließt.
+  Stand 21.12.2026: Jeder neu gewählte Stern fährt das Blatt auf *halb* hoch, Tippen auf eine leere Kartenstelle schließt es.
+  Kopfzeile = Stern, Besitzer, Schiffe; darunter zuerst die einzeiligen Flottenzeilen, dann Produktion, Route und Garnison.
 - Ereignis-Log: zusätzlich ein Badge am `☰`, wenn neue Kampf-/Eroberungsmeldungen da sind.
 - `index.html`: `viewport-fit=cover` und `env(safe-area-inset-*)` für Notch und Home-Leiste; `100dvh` statt `100%`/`90vh`.
 

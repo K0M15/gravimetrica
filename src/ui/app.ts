@@ -121,11 +121,14 @@ export class App {
     root.append(h('div', { class: 'layout' }, sidebar, this.backdrop, h('div', { class: 'center' }, topbar, mapEl, this.fab), this.panel.el), this.handover);
     this.map = new StarMap(mapEl, {
       onStarClick: (id, kind) => this.starTapped(id, kind),
+      // Neben die Sterne getippt: Blatt weg, die Karte gehört wieder dem Spieler.
+      onEmptyTap: () => this.selectStar(null),
       obscured: () => {
         const mode = layoutMode();
         if (mode === 'desktop' || this.panel.el.classList.contains('hidden')) return { right: 0, bottom: 0 };
-        const r = this.panel.el.getBoundingClientRect();
-        return mode === 'phone' ? { right: 0, bottom: Math.max(0, mapEl.getBoundingClientRect().bottom - r.top) } : { right: r.width, bottom: 0 };
+        // offsetHeight statt getBoundingClientRect: gilt auch, während das Blatt noch hochfährt.
+        const { offsetWidth, offsetHeight } = this.panel.el;
+        return mode === 'phone' ? { right: 0, bottom: offsetHeight } : { right: offsetWidth, bottom: 0 };
       },
     });
     // Mobile Browser senden „beforeunload" oft nicht (App-Wechsel, Tab im Hintergrund beendet).
@@ -240,6 +243,12 @@ export class App {
     this.fleetFocus = null;
     this.map.select(id);
     this.panel.show(id);
+    if (id === null || layoutMode() === 'desktop') return;
+    this.map.reveal(id);
+    // Beim Wechsel von einem flachen Blatt steht die endgültige Höhe erst nach der Animation fest.
+    setTimeout(() => {
+      if (this.panel.current === id) this.map.reveal(id);
+    }, 250);
   }
 
   private renderLog(): void {

@@ -46,7 +46,8 @@ Spielstände liegen im localStorage des jeweiligen Browsers, also pro Gerät.
   Zwei-Finger-Tipp oder ⤢ zeigt die ganze Karte. Langes Drücken auf einen Stern zeigt eine Kurzinfo,
   langes Drücken auf einen Knopf seine Erklärung.
 - Ist ein eigener Stern gewählt, springt Tippen auf einen Nachbarstern zu dessen Flottenzeile; nochmal tippen wählt ihn.
-- Smartphone (Hochformat): Menü über ☰, Sternsteuerung als Blatt von unten (Griff ziehen oder antippen), „Los!" unten rechts.
+- Smartphone (Hochformat): Menü über ☰, Sternsteuerung als Blatt von unten: fährt beim Antippen
+  eines Sterns hoch, Tippen neben die Sterne schließt es (Griff ziehen oder antippen ändert die Höhe), „Los!" unten rechts.
   Tablet/Querformat: schmale Symbolleiste links, Sternsteuerung rechts.
 - Die Zurück-Taste schließt Dialoge, Menü und Blatt.
 - Installierbar als App („Zum Home-Bildschirm"), läuft dann offline. Dafür muss das Spiel über **https** (oder

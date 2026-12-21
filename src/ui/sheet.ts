@@ -29,6 +29,10 @@ export class Sheet {
       }
     });
     onLayoutChange(() => this.apply());
+    // Tatsächliche Höhe fürs CSS: „Los!" schwebt direkt über dem Blatt, egal wie viel Inhalt es hat.
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => document.documentElement.style.setProperty('--sheet-h', `${el.offsetHeight}px`)).observe(el);
+    }
   }
 
   /** Blatt zeigen; `level` nur, wenn es neu geöffnet wird oder ausdrücklich gewünscht. */

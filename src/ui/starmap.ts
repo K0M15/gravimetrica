@@ -85,6 +85,8 @@ const fragmentShader = /* glsl */ `
 
 export interface StarMapEvents {
   onStarClick: (id: StarId, kind: PointerKind) => void;
+  /** Mit dem Finger auf eine leere Stelle getippt. */
+  onEmptyTap?: () => void;
   /** Wie viele Pixel der Karte rechts und unten von Blättern verdeckt sind (Zentrieren im sichtbaren Teil). */
   obscured?: () => { right: number; bottom: number };
 }
@@ -457,7 +459,10 @@ export class StarMap {
       },
       tap: (x, y, kind) => {
         const candidates = this.pickAll(x, y, kind);
-        if (candidates.length === 0) return;
+        if (candidates.length === 0) {
+          if (kind !== 'mouse') this.events.onEmptyTap?.();
+          return;
+        }
         // Zwei Sterne fast gleich nah unter dem Finger: lieber nachfragen als raten.
         if (kind !== 'mouse' && candidates.length > 1 && candidates[1].d < candidates[0].d * 1.3 + 0.0001) {
           this.showChooser(candidates.slice(0, 5).map((c) => c.star), x, y, kind);
@@ -506,7 +511,17 @@ export class StarMap {
 
   /** Hält immer mindestens einen Stern im sichtbaren (nicht vom Sternblatt verdeckten) Teil der Karte. */
   private keepMapVisible(): void {
-    if (this.view.stars.length === 0) return;
+    this.shiftIntoView(this.view.stars);
+  }
+
+  /** Verschiebt die Karte gerade so weit, dass dieser Stern nicht hinter dem Sternblatt liegt. */
+  reveal(id: StarId): void {
+    this.shiftIntoView(this.view.stars.filter((s) => s.id === id));
+    this.dirty = true;
+  }
+
+  private shiftIntoView(stars: Star[]): void {
+    if (stars.length === 0) return;
     const ppu = this.pixelsPerUnit();
     const o = this.events.obscured?.() ?? { right: 0, bottom: 0 };
     // Breiter als der schwebende Menüknopf, damit der letzte Stern nicht dahinter liegt.
@@ -521,7 +536,7 @@ export class StarMap {
         minY: Math.min(y + halfH - margin, y - halfH + margin + o.bottom / ppu),
         maxY: y + halfH - margin,
       },
-      this.view.stars,
+      stars,
     );
     this.camera.position.x += dx;
     this.camera.position.y += dy;
