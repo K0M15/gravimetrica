@@ -3,6 +3,12 @@
 Rundenbasiertes Sternkarten-Strategiespiel für den Browser (TypeScript + Three.js).
 Regeln und Entscheidungen: siehe `docs/DESIGN.md`.
 
+## Online spielen
+
+**https://k0m15.github.io/gravimetrica/** – läuft direkt im Browser, am PC, Tablet und Smartphone.
+Auf dem Smartphone lässt sich das Spiel über das Browser-Menü als App installieren und läuft dann auch offline.
+Jeder Push auf `main` testet, baut und veröffentlicht die Seite automatisch (`.github/workflows/pages.yml`).
+
 ## Loslegen
 
 ```
