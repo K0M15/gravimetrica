@@ -183,7 +183,9 @@ Heute gibt es keine Kürzel. Wenn sie später kommen (z. B. Enter = Los!, Esc = 
 | `src/ui/sheet.ts` | Sternpanel als Blatt (Smartphone: unten, drei Höhen; Tablet: rechts, Wischen schließt) |
 | `src/ui/back.ts` | Zurück-Taste schließt Dialog, Menü, Blatt (ein Verlaufseintrag, solange etwas offen ist) |
 | `src/ui/hints.ts` | `title`-Tooltips per langem Drücken auf Touch |
-| `src/ui/prefs.ts` | Geräte-Einstellungen (z. B. „Los!" nachfragen) |
+| `src/ui/prefs.ts` | Geräte-Einstellungen („Los!" nachfragen, hoher Kontrast) |
+| `src/ui/contrast.ts` | Kartenfarben und Linienbreiten je Kontrastmodus, Kontrastberechnung nach WCAG |
+| `src/ui/labels.ts` | Auswahl der Sternnamen, die sich nicht überdecken (nur bei hohem Kontrast) |
 | `src/ui/dom.ts` | `numberField`: ± gedrückt halten (1er, 5er, 10er), Wischen über die Zahl, Zahlentastatur |
 | `src/ui/app.ts` | Kopfzeile mit ☰ und ⌂, Menü-Schublade/Symbolleiste, schwebender „Los!"-Knopf, Badge für neue Meldungen, Autosave bei `pagehide`/`visibilitychange`/Übergabe, Hotseat-Übergabe und Kartenausschnitt je Spieler, „Los!"-Nachfrage |
 | `src/ui/modal.ts` | Vollbild auf dem Smartphone, kein Autofokus auf Touch, Zurück-Taste = Abbrechen (im Kampf gesperrt), farbiger Rahmen |

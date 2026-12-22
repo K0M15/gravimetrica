@@ -37,6 +37,8 @@ Spielstände liegen im localStorage des jeweiligen Browsers, also pro Gerät.
 
 - Klick auf einen Stern: Sternsteuerung rechts (eigene Sterne: Flotten, Route, Garnison, Priorität).
 - Doppelklick zoomt hinein, Rechtsklick zeigt die ganze Karte, Mausrad zoomt, Ziehen verschiebt.
+- „Hoher Kontrast" im Menü zeigt Sternnamen und Links heller und kräftiger, für Bildschirme mit wenig Helligkeit.
+  Die Einstellung gilt pro Gerät; anfangs folgt sie der Kontrasteinstellung des Betriebssystems.
 - „Los!" beendet den Zug. Bei mehreren Menschen erscheint vor jedem Zug ein Wechselbildschirm.
 - Das Spiel speichert automatisch und macht beim nächsten Öffnen dort weiter.
 

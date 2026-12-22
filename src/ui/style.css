@@ -5,11 +5,20 @@
   --line: #243050;
   --text: #d8e0f0;
   --muted: #7d8aa8;
+  --star-free: #8a96b0;
+  --star-extra: #556;
   --accent: #39d0ff;
   font-family: system-ui, 'Segoe UI', sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
+}
+:root.high-contrast {
+  --line: #6f80aa;
+  --text: #ffffff;
+  --muted: #c3cee6;
+  --star-free: #dbe3f5;
+  --star-extra: #98a2b8;
 }
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; overflow: hidden; }
@@ -70,6 +79,11 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
   position: absolute; left: 0; top: 0; font: 11px/1 ui-monospace, Consolas, monospace;
   white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 2px #000;
 }
+
+/* Schwarzer Rand um die Schrift, damit kreuzende Links sie nicht stören. */
+.high-contrast .star-label { font-size: 14px; font-weight: 700; -webkit-text-stroke: 4px #000; paint-order: stroke fill; text-shadow: none; }
+.menu-item[aria-pressed='true'] { border-color: var(--accent); }
+.menu-item[aria-pressed='true']::after { content: '✓'; margin-left: auto; color: var(--accent); }
 
 .star-panel {
   width: 330px; flex: none; background: var(--panel); border-left: 1px solid var(--line); padding: 12px; overflow-y: auto;
@@ -169,6 +183,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 8px 0; width: 100%; }
 .pointer-coarse .fleet-row .num::-webkit-inner-spin-button { display: none; }
 .pointer-coarse .fleet-target { flex: none; width: 66px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pointer-coarse .star-label { font-size: 12px; }
+.high-contrast.pointer-coarse .star-label { font-size: 15px; }
 .pointer-coarse .zoom-buttons { display: flex; }
 .pointer-coarse .log-entry { min-height: 40px; }
 .pointer-coarse .traits label, .pointer-coarse .field { gap: 12px; }

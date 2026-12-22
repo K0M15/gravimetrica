@@ -1,15 +1,16 @@
 import * as THREE from 'three';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { linkKey, starIndex } from '../engine/graph';
 import type { GameState, PlayerId, Star, StarId } from '../engine/types';
 import { productionOf } from '../engine/game';
+import { declutter } from './labels';
 import { shiftToNearestStar } from './camera';
+import { HIGH_CONTRAST, NORMAL, readableOnMap } from './contrast';
 import { cssColor, h, hex } from './dom';
 import { GestureTracker, type PointerKind } from './gestures';
 
-const UNCOLONIZED = 0x6b7a99;
-const UNKNOWN_OWNER = 0x9aa6bf;
-const EXTRA = 0x3c4458;
-const LINK = 0x2c3a5a;
 const MAX_LABELS = 400;
 
 /** Was ein Spieler von der Karte sehen darf. */
@@ -83,6 +84,31 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
+type Lines = THREE.LineSegments | LineSegments2;
+
+interface LineStyle {
+  /** Breite in Pixeln. WebGL zeichnet einfache Linien immer 1 px breit, breitere brauchen LineSegments2. */
+  width: number;
+  color?: number;
+  opacity?: number;
+  blending?: THREE.Blending;
+}
+
+/** Linienstücke aus Punktpaaren, entweder mit einer Farbe je Punkt oder mit `style.color`. */
+function makeLines(pos: ArrayLike<number>, col: ArrayLike<number> | null, style: LineStyle): Lines {
+  const { width, color = 0xffffff, opacity = 1, blending = THREE.NormalBlending } = style;
+  const params = { color, vertexColors: col !== null, opacity, blending, transparent: opacity < 1 || blending !== THREE.NormalBlending };
+  if (width > 1 && pos.length > 0) {
+    const geo = new LineSegmentsGeometry().setPositions(Float32Array.from(pos));
+    if (col) geo.setColors(Float32Array.from(col));
+    return new LineSegments2(geo, new LineMaterial({ ...params, linewidth: width }));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (col) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial(params));
+}
+
 export interface StarMapEvents {
   onStarClick: (id: StarId, kind: PointerKind) => void;
   /** Mit dem Finger auf eine leere Stelle getippt. */
@@ -108,8 +134,8 @@ export class StarMap {
   private readonly labels: HTMLDivElement;
   private readonly labelPool: HTMLDivElement[] = [];
   private starPoints: THREE.Points | null = null;
-  private linkLines: THREE.LineSegments | null = null;
-  private orderLines: THREE.LineSegments | null = null;
+  private linkLines: Lines | null = null;
+  private orderLines: Lines | null = null;
   private readonly selection: THREE.Mesh;
   private readonly starMaterial: THREE.ShaderMaterial;
   private view: MapView = { stars: [], links: [], ownerVisible: () => false };
@@ -121,7 +147,8 @@ export class StarMap {
   private lastPointer: PointerKind = 'mouse';
   private flingFrame = 0;
   private readonly bubble = h('div', { class: 'map-bubble hidden' });
-  private neighborLines: THREE.LineSegments | null = null;
+  private neighborLines: Lines | null = null;
+  private highContrast = false;
 
   constructor(
     private readonly container: HTMLElement,
@@ -184,6 +211,24 @@ export class StarMap {
     this.dirty = true;
   }
 
+  /** Hoher Kontrast: helle, große Sternnamen und breite, helle Links. */
+  setHighContrast(on: boolean): void {
+    if (on === this.highContrast) return;
+    this.highContrast = on;
+    if (this.state) this.rebuild(this.viewer);
+    this.dirty = true;
+  }
+
+  private get palette() {
+    return this.highContrast ? HIGH_CONTRAST : NORMAL;
+  }
+
+  /** Spielerfarbe, wie sie auf der Karte gezeigt wird. */
+  private playerColor(id: PlayerId): number {
+    const color = this.state!.players[id].color;
+    return this.highContrast ? readableOnMap(color) : color;
+  }
+
   select(id: StarId | null): void {
     this.selected = id;
     this.updateSelection();
@@ -230,6 +275,7 @@ export class StarMap {
 
   private rebuild(viewer: PlayerId | null): void {
     const state = this.state!;
+    const palette = this.palette;
     for (const obj of [this.starPoints, this.linkLines, this.orderLines]) {
       if (!obj) continue;
       this.scene.remove(obj);
@@ -244,9 +290,9 @@ export class StarMap {
     const c = new THREE.Color();
     stars.forEach((s, i) => {
       pos.set([s.x, s.y, 0], i * 3);
-      c.setHex(this.starColor(s));
+      c.setHex(s.owner === null && !s.extra ? palette.uncolonizedPoint : this.starColor(s));
       col.set([c.r, c.g, c.b], i * 3);
-      size[i] = (s.homeOf !== null && !s.homeLost ? 20 : 12) + Math.min(6, s.rp * 0.4);
+      size[i] = ((s.homeOf !== null && !s.homeLost ? 20 : 12) + Math.min(6, s.rp * 0.4)) * palette.starScale;
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -262,16 +308,13 @@ export class StarMap {
     const lcol = new Float32Array(this.view.links.length * 6);
     this.view.links.forEach(([a, b], i) => {
       lpos.set([a.x, a.y, 0, b.x, b.y, 0], i * 6);
-      if (wormholes.has(linkKey(a.id, b.id))) c.setHex(0x9b4dff);
+      if (wormholes.has(linkKey(a.id, b.id))) c.setHex(palette.wormhole);
       else if (a.owner !== null && a.owner === b.owner && this.view.ownerVisible(a) && this.view.ownerVisible(b)) {
-        c.setHex(state.players[a.owner].color).lerp(new THREE.Color(LINK), 0.8);
-      } else c.setHex(LINK);
+        c.setHex(this.playerColor(a.owner)).lerp(new THREE.Color(palette.link), palette.ownedLinkBlend);
+      } else c.setHex(palette.link);
       lcol.set([c.r, c.g, c.b, c.r, c.g, c.b], i * 6);
     });
-    const lgeo = new THREE.BufferGeometry();
-    lgeo.setAttribute('position', new THREE.BufferAttribute(lpos, 3));
-    lgeo.setAttribute('color', new THREE.BufferAttribute(lcol, 3));
-    this.linkLines = new THREE.LineSegments(lgeo, new THREE.LineBasicMaterial({ vertexColors: true }));
+    this.linkLines = makeLines(lpos, lcol, { width: palette.linkWidth });
     this.scene.add(this.linkLines);
 
     // Marschbefehle des aktuellen Spielers: dunkel am Start, hell am Ziel.
@@ -280,8 +323,8 @@ export class StarMap {
     if (viewer !== null) {
       const index = starIndex(state.stars);
       // Befehle hell (fast weiß) am Ziel, damit sie sich von den eingefärbten eigenen Links abheben.
-      const pc = new THREE.Color(state.players[viewer].color).lerp(new THREE.Color(0xffffff), 0.6);
-      const dim = pc.clone().multiplyScalar(0.2);
+      const pc = new THREE.Color(this.playerColor(viewer)).lerp(new THREE.Color(0xffffff), 0.6);
+      const dim = pc.clone().multiplyScalar(palette.orderStart);
       for (const s of state.stars) {
         if (s.owner !== viewer) continue;
         for (const to of Object.keys(s.orders)) {
@@ -291,13 +334,7 @@ export class StarMap {
         }
       }
     }
-    const ogeo = new THREE.BufferGeometry();
-    ogeo.setAttribute('position', new THREE.Float32BufferAttribute(orders, 3));
-    ogeo.setAttribute('color', new THREE.Float32BufferAttribute(ocol, 3));
-    this.orderLines = new THREE.LineSegments(
-      ogeo,
-      new THREE.LineBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true }),
-    );
+    this.orderLines = makeLines(orders, ocol, { width: palette.orderWidth, blending: THREE.AdditiveBlending });
     this.scene.add(this.orderLines);
 
     const box = new THREE.Box2();
@@ -308,10 +345,10 @@ export class StarMap {
   }
 
   private starColor(s: Star): number {
-    if (s.extra) return EXTRA;
-    if (s.owner === null) return UNCOLONIZED;
-    if (!this.view.ownerVisible(s)) return UNKNOWN_OWNER;
-    return this.state!.players[s.owner].color;
+    if (s.extra) return this.palette.extra;
+    if (s.owner === null) return this.palette.uncolonized;
+    if (!this.view.ownerVisible(s)) return this.palette.unknownOwner;
+    return this.playerColor(s.owner);
   }
 
   private updateSelection(): void {
@@ -332,9 +369,8 @@ export class StarMap {
       if (a.id === s.id) pts.push(a.x, a.y, 0.1, b.x, b.y, 0.1);
       else if (b.id === s.id) pts.push(b.x, b.y, 0.1, a.x, a.y, 0.1);
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    this.neighborLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.55 }));
+    const { neighbor, neighborOpacity, neighborWidth } = this.palette;
+    this.neighborLines = makeLines(pts, null, { width: neighborWidth, color: neighbor, opacity: neighborOpacity });
     this.scene.add(this.neighborLines);
   }
 
@@ -408,16 +444,22 @@ export class StarMap {
       this.labels.append(el);
       this.labelPool.push(el);
     }
+    const text = (s: Star) => (this.view.ownerVisible(s) && s.owner !== null ? `${hex(s.id)} ${s.ships}` : hex(s.id));
+    // Die größere Schrift würde sich herausgezoomt überdecken: gewählter Stern zuerst, dann besiedelte, dann der Rest.
+    const fits = this.highContrast
+      ? declutter(shown.map(([s, x, y]) => ({
+          x, y, width: text(s).length * 9 + 6, height: 16, priority: s.id === this.selected ? 2 : s.owner !== null && this.view.ownerVisible(s) ? 1 : 0,
+        })))
+      : null;
     this.labelPool.forEach((el, i) => {
       const entry = shown[i];
-      if (!entry || shown.length > MAX_LABELS) {
+      if (!entry || shown.length > MAX_LABELS || fits?.[i] === false) {
         el.style.display = 'none';
         return;
       }
       const [s, x, y] = entry;
-      const visible = this.view.ownerVisible(s);
-      const text = visible && s.owner !== null ? `${hex(s.id)} ${s.ships}` : hex(s.id);
-      if (el.textContent !== text) el.textContent = text;
+      const label = text(s);
+      if (el.textContent !== label) el.textContent = label;
       el.style.color = cssColor(this.starColor(s));
       el.style.display = 'block';
       el.style.transform = `translate(${Math.round(x + 7)}px, ${Math.round(y - 18)}px)`;
@@ -627,7 +669,7 @@ export class StarMap {
     const lines: (Node | string)[] = [h('strong', {}, `Stern ${hex(s.id)}`)];
     if (s.extra) lines.push('Unerreichbar, keine Links');
     else if (s.owner === null) lines.push('Unbesiedelt');
-    else if (owner) lines.push(h('span', { style: { color: cssColor(owner.color) } }, owner.name), `Schiffe: ${s.ships}`, `Produktion: ${productionOf(state, s)}`);
+    else if (owner) lines.push(h('span', { style: { color: cssColor(this.playerColor(owner.id)) } }, owner.name), `Schiffe: ${s.ships}`, `Produktion: ${productionOf(state, s)}`);
     else lines.push('Besitzer unbekannt');
     if (!s.extra) lines.push(`Links: ${s.links.length}`);
     if (s.homeOf !== null && visible) lines.push(s.homeLost ? 'Ehemaliger Heimatstern' : 'Heimatstern');

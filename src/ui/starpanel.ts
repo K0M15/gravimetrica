@@ -152,7 +152,7 @@ export class StarPanel {
 
     const fleetRows = neighbors.map((n) => {
       const nVisible = view.ownerVisible(n);
-      const color = n.extra ? '#556' : n.owner === null ? '#8a96b0' : nVisible ? cssColor(state.players[n.owner].color) : '#9aa6bf';
+      const color = n.extra ? 'var(--star-extra)' : n.owner === null ? 'var(--star-free)' : nVisible ? cssColor(state.players[n.owner].color) : '#9aa6bf';
       const label = n.owner !== null && nVisible ? `${hex(n.id)} (${n.ships})` : hex(n.id);
       const nf = numberField(star.orders[n.id] ?? 0, 0, availableShips(star), (v) => {
         nf.set(setFleet(n.id, v));
