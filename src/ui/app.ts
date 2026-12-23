@@ -51,6 +51,7 @@ export class App {
   private readonly fab: HTMLButtonElement;
   private readonly sidebar: HTMLElement;
   private readonly menuButton: HTMLButtonElement;
+  private readonly contrastButton: HTMLButtonElement;
   private readonly backdrop = h('div', { class: 'drawer-backdrop hidden' });
   private releaseDrawer: (() => void) | null = null;
   private seenLog = '';
@@ -79,6 +80,7 @@ export class App {
     const touchHelp = 'Tippen: Stern wählen · Doppeltippen: hineinzoomen · Zwei Finger: zoomen und verschieben · Zwei-Finger-Tipp oder ⤢: ganze Karte · Lange drücken: Info';
     const mouseHelp = 'Klick: Stern wählen · Doppelklick: hineinzoomen · Rechtsklick: ganze Karte · Mausrad: zoomen · Ziehen: verschieben';
     this.menuButton = h('button', { type: 'button', class: 'icon menu-toggle', title: 'Menü', 'aria-label': 'Menü', onclick: () => this.toggleDrawer() }, '☰');
+    this.contrastButton = button('◐', 'Hoher Kontrast', 'Helle Sternnamen und kräftige Links für dunkle Bildschirme', () => this.toggleContrast());
     this.sidebar = h(
       'nav',
       { class: 'sidebar' },
@@ -92,6 +94,7 @@ export class App {
       h('hr'),
       button('⌂', 'Heimatstern', 'Zum eigenen Heimatstern springen', () => this.home()),
       h('div', { class: 'mobile-only' }, button('⤢', 'Ganze Karte', 'Die ganze Sternkarte zeigen (auch: Tipp mit zwei Fingern)', () => this.map.zoomOut())),
+      this.contrastButton,
       button('⇄', 'Routen zurücksetzen', 'Flottenroute aller eigenen Sterne auf ANY', () => void this.clearLinks()),
       button('⚑', 'Aufgeben', 'Ab sofort spielt der Computer für dich weiter', () => void this.surrender()),
       button('⛨', 'Garnisonen zurücksetzen', 'Garnison, Garnison++, Auto-Garnison und Flottenminimum aller eigenen Sterne zurücksetzen', () => void this.resetGarrisons()),
@@ -131,6 +134,7 @@ export class App {
         return mode === 'phone' ? { right: 0, bottom: offsetHeight } : { right: offsetWidth, bottom: 0 };
       },
     });
+    this.applyContrast();
     // Mobile Browser senden „beforeunload" oft nicht (App-Wechsel, Tab im Hintergrund beendet).
     // „visibilitychange" und „pagehide" kommen dagegen zuverlässig.
     window.addEventListener('beforeunload', () => this.saveOnLeave());
@@ -141,6 +145,21 @@ export class App {
     onLayoutChange(() => this.closeDrawer());
     // Dauerhaften Speicher erbitten, damit der Browser Spielstände nicht bei Platzmangel löscht.
     void navigator.storage?.persist?.().catch(() => false);
+  }
+
+  // --- Kontrast ---------------------------------------------------------------------------------
+
+  private toggleContrast(): void {
+    this.prefs.highContrast = !this.prefs.highContrast;
+    savePrefs(this.prefs);
+    this.applyContrast();
+  }
+
+  private applyContrast(): void {
+    const on = this.prefs.highContrast;
+    document.documentElement.classList.toggle('high-contrast', on);
+    this.contrastButton.setAttribute('aria-pressed', String(on));
+    this.map.setHighContrast(on);
   }
 
   // --- Menü (Smartphone/Tablet) -----------------------------------------------------------------
